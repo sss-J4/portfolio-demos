@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>产线场景调试工具</title>
+  <link rel="stylesheet" href="./styles.css?v=8">
+</head>
+<body>
+  <main id="app">
+    <section id="viewport" aria-label="三维场景">
+      <img id="canvas-mirror" alt="三维场景兼容预览" hidden>
+      <div class="topbar">
+        <div>
+          <h1>产线场景调试工具</h1>
+          <p id="load-status">正在加载产线优化版.glb</p>
+        </div>
+        <div class="top-actions">
+          <button id="fit-scene" type="button">场景居中</button>
+          <button id="toggle-ui" class="primary" type="button">全景模式</button>
+          <button id="export-transforms" type="button">导出调整数据</button>
+          <button id="export-glb" type="button">导出 GLB</button>
+        </div>
+      </div>
+      <div id="progress"><span></span></div>
+      <div id="layout-toolbar">
+        <label class="layout-toggle"><input id="layout-mode" type="checkbox" checked> 整体布局</label>
+        <select id="layout-target" aria-label="选择整体设备"></select>
+        <div class="mode-buttons">
+          <button class="active" data-transform-mode="translate" type="button">移动</button>
+          <button data-transform-mode="rotate" type="button">旋转</button>
+        </div>
+        <label class="snap-field">吸附
+          <select id="layout-snap">
+            <option value="0">关闭</option>
+            <option value="0.01">0.01</option>
+            <option value="0.05" selected>0.05</option>
+            <option value="0.1">0.1</option>
+          </select>
+        </label>
+        <button id="pallet-to-conveyor" type="button">托盘到接驳台</button>
+        <button id="apply-layout" class="primary" type="button">推荐靠拢布局</button>
+        <button id="restore-layout" type="button">恢复初始布局</button>
+      </div>
+      <div class="hint">左键旋转视角　右键平移　滚轮缩放　单击模型可选中节点</div>
+      <div id="toast" role="status" aria-live="polite"></div>
+    </section>
+
+    <aside id="sidebar">
+      <nav class="tabs" aria-label="工具页签">
+        <button class="tab active" data-tab="tree" type="button">场景树</button>
+        <button class="tab" data-tab="transform" type="button">变换</button>
+        <button class="tab" data-tab="poses" type="button">姿态与流程</button>
+      </nav>
+
+      <section class="panel active" data-panel="tree">
+        <label class="search">
+          <span>查找节点</span>
+          <input id="tree-search" type="search" placeholder="例如 夹爪4 或 J1_Y">
+        </label>
+        <div class="tree-actions">
+          <button id="expand-tree" type="button">展开</button>
+          <button id="collapse-tree" type="button">收起</button>
+        </div>
+        <div id="scene-tree" class="scene-tree"></div>
+      </section>
+
+      <section class="panel" data-panel="transform">
+        <div class="selected-card">
+          <p class="eyebrow">当前节点</p>
+          <h2 id="selected-name">尚未选择</h2>
+          <p id="selected-path">请在场景树或模型中选择节点</p>
+          <div class="selected-actions">
+            <button id="focus-selected" type="button">聚焦</button>
+            <button id="reset-selected" type="button">恢复初始值</button>
+          </div>
+        </div>
+
+        <div id="object-pose-editor" class="object-pose-editor" hidden>
+          <p class="eyebrow">工件位姿标定</p>
+          <h3 id="object-pose-key">尚未选择位姿节点</h3>
+          <p>使用场景中的鼠标手柄或下方数值调节局部位置和角度，然后单独保存物体位姿。</p>
+          <div class="selected-actions">
+            <button id="object-pose-move" type="button">鼠标移动</button>
+            <button id="object-pose-rotate" type="button">鼠标旋转</button>
+            <button id="object-pose-scale" type="button">鼠标缩放</button>
+            <button id="save-object-pose" class="primary" type="button">保存物体位姿</button>
+            <button id="use-reference-cylinder" type="button">使用基准圆柱</button>
+          </div>
+        </div>
+
+        <div class="coordinate-row">
+          <label><input id="show-axes" type="checkbox" checked> 显示局部坐标轴</label>
+          <label>微调步长
+            <select id="move-step">
+              <option value="0.001">0.001</option>
+              <option value="0.01" selected>0.01</option>
+              <option value="0.1">0.1</option>
+              <option value="1">1</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="transform-group">
+          <h3>局部位置</h3>
+          <div class="xyz-grid" id="position-inputs">
+            <label>X<input data-axis="x" type="number" step="0.001"></label>
+            <label>Y<input data-axis="y" type="number" step="0.001"></label>
+            <label>Z<input data-axis="z" type="number" step="0.001"></label>
+          </div>
+          <div class="nudge-grid" data-kind="position"></div>
+        </div>
+
+        <div class="transform-group">
+          <h3>局部旋转角度</h3>
+          <div class="xyz-grid" id="rotation-inputs">
+            <label>X<input data-axis="x" type="number" step="0.1"></label>
+            <label>Y<input data-axis="y" type="number" step="0.1"></label>
+            <label>Z<input data-axis="z" type="number" step="0.1"></label>
+          </div>
+          <div class="nudge-grid" data-kind="rotation"></div>
+        </div>
+
+        <div class="readout">
+          <h3>世界坐标</h3>
+          <output id="world-position">X 0.000　Y 0.000　Z 0.000</output>
+        </div>
+      </section>
+
+      <section class="panel" data-panel="poses">
+        <div class="pose-intro">
+          <h2>桁架机械臂关键姿态</h2>
+          <p>普通工序保存“定位、退回”；车床与加工中心上料增加“伸出”，用于从门外安全位进入设备。</p>
+        </div>
+        <div class="joint-panel">
+          <div class="joint-heading">
+            <h3>六关节控制</h3>
+            <button id="reset-arm" type="button">恢复机械臂初始姿态</button>
+          </div>
+          <div id="joint-controls"></div>
+          <p>J1_Y 控制沿横梁左右横移，数值单位为场景单位；J2 至 J6 控制旋转角度。</p>
+        </div>
+        <div class="pose-save">
+          <label>姿态名称
+            <input id="pose-name" list="pose-suggestions" placeholder="例如 夹爪台">
+          </label>
+          <datalist id="pose-suggestions">
+            <option value="夹爪台"></option>
+            <option value="托盘取料"></option>
+            <option value="数控车床上料"></option>
+            <option value="视觉检测"></option>
+            <option value="加工中心"></option>
+            <option value="装配位"></option>
+            <option value="包装位"></option>
+          </datalist>
+          <button id="save-pose" class="primary" type="button">保存当前关节姿态</button>
+        </div>
+        <div class="pose-tools">
+          <button id="generate-auto-poses" type="button">生成缺失初始姿态</button>
+          <button id="export-poses" type="button">导出姿态 JSON</button>
+          <label class="file-button">导入姿态 JSON<input id="import-poses" type="file" accept="application/json"></label>
+        </div>
+        <div id="pose-list" class="pose-list"></div>
+
+        <div class="flow-card">
+          <div>
+            <p class="eyebrow">步骤 4 至 13</p>
+            <h2>机械臂姿态联调</h2>
+          </div>
+          <button id="run-pose-flow" class="primary" type="button">播放已保存关键姿态</button>
+          <button id="stop-pose-flow" type="button" disabled>停止</button>
+          <div class="preview-actions">
+            <button id="run-full-process" class="primary" type="button">完整流程：机器人交接 → 已保存姿态（1–13）</button>
+            <button id="run-quick-preview" class="primary" type="button">快速预览物料流程</button>
+            <button id="reset-quick-preview" type="button">重置流程</button>
+          </div>
+          <ol id="flow-steps"></ol>
+        </div>
+      </section>
+    </aside>
+  </main>
+  <button id="show-ui" type="button" aria-label="退出全景模式">显示菜单</button>
+  <script>
+    window.__sceneToolStarted = false;
+    window.addEventListener('error', function (event) {
+      var status = document.querySelector('#load-status');
+      if (status) status.textContent = '启动错误：' + (event.message || '未知脚本错误');
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var status = document.querySelector('#load-status');
+      if (status) status.textContent = '运行错误：' + (event.reason && event.reason.message ? event.reason.message : event.reason);
+    });
+  </script>
+  <script type="module" src="./app.js?v=84"></script>
+</body>
+</html>
