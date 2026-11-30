@@ -1,4 +1,4 @@
-# Portfolio · 时境（sss-J4）
+﻿# Portfolio · 时境（sss-J4）
 
 北京理工大学 智能制造工程 · 2027 届 · 求职方向：嵌入式软件 / 机器人系统集成
 
@@ -51,7 +51,7 @@
 
 ## 联系方式
 
-- 邮箱：shij7207@gmail.com
+- 邮箱：sjing1107@163.com
 - GitHub：[@sss-J4](https://github.com/sss-J4)
 
 > 简历、项目细节可另附。面试时如需展示具体实现，可现场演示。
